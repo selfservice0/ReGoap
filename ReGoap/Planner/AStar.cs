@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using ReGoap.Core;
 using ReGoap.Utilities;
 
@@ -10,9 +10,10 @@ namespace ReGoap.Planner
         private readonly Dictionary<T, INode<T>> stateToNode;
         private readonly Dictionary<T, INode<T>> explored;
         private readonly List<INode<T>> createdNodes;
-        // Debug
+        // Debug — inline stub replaces PlanDebugger (removed due to System.CodeDom.Compiler incompatibility)
         private bool debugPlan = false;
-        private PlanDebugger debugger;
+        private List<string> _debugNodes;
+        private List<string> _debugConns;
 
         public AStar(int maxNodesToExpand = 1000)
         {
@@ -34,8 +35,11 @@ namespace ReGoap.Planner
         private void DebugPlan(INode<T> node, INode<T> parent)
         {
             if (!debugPlan) return;
-            if (debugger == null)
-                debugger = new PlanDebugger();
+            if (_debugNodes == null)
+            {
+                _debugNodes = new List<string>();
+                _debugConns = new List<string>();
+            }
 
             string nodeStr = string.Format(@"{0} [label=<
 <table border='0' color='black' fontcolor='#F5F5F5'>
@@ -52,32 +56,39 @@ namespace ReGoap.Planner
                 node.Name, node.Preconditions != null ? node.Preconditions.ToString() : "",
                 node.Effects != null ? node.Effects.ToString() : "",
                 node.Goal != null ? node.Goal.ToString() : "");
-            debugger.AddNode(nodeStr);
+            _debugNodes.Add(nodeStr);
 
             if (parent != null)
             {
                 string connStr = string.Format("{0} -> {1}", parent.GetHashCode(), node.GetHashCode());
-                debugger.AddConn(connStr);
+                _debugConns.Add(connStr);
             }
         }
 
         private void EndDebugPlan(INode<T> node)
         {
-            if (debugger != null)
+            if (_debugNodes != null)
             {
                 while (node != null)
                 {
                     //mark success path
                     string nodeStr = string.Format("{0} [style=\"bold\" color=\"darkgreen\"]", node.GetHashCode());
-                    debugger.AddNode(nodeStr);
+                    _debugNodes.Add(nodeStr);
                     node = node.GetParent();
                 }
 
-                var txt = debugger.TransformText();
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine("digraph {");
+                sb.AppendLine("node [shape=box]");
+                foreach (var n in _debugNodes) sb.AppendLine(n);
+                foreach (var c in _debugConns) sb.AppendLine(c);
+                sb.AppendLine("}");
+
                 System.IO.Directory.CreateDirectory("PlanDebugger");
                 System.IO.Directory.CreateDirectory("PlanDebugger/Raws");
-                System.IO.File.WriteAllText(string.Format("PlanDebugger/Raws/DebugPlan_{0}.dot", System.DateTime.Now.ToString("HHmmss_ffff")), txt);
-                debugger.Clear();
+                System.IO.File.WriteAllText(string.Format("PlanDebugger/Raws/DebugPlan_{0}.dot", System.DateTime.Now.ToString("HHmmss_ffff")), sb.ToString());
+                _debugNodes.Clear();
+                _debugConns.Clear();
             }
         }
 
